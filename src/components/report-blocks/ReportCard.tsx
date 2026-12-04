@@ -202,13 +202,23 @@ export default function ReportCard({ config, data }: ReportCardProps) {
     const [scale, setScale] = React.useState(1);
 
     React.useLayoutEffect(() => {
-        if (wrapperRef.current) {
-            const height = wrapperRef.current.scrollHeight;
-            const A4_HEIGHT = 1100; // slightly less than 1123px to account for browser print margins
-            if (height > A4_HEIGHT) {
-                setScale(A4_HEIGHT / height);
-            }
-        }
+        const el = wrapperRef.current;
+        if (!el) return;
+        const A4_HEIGHT = 1100; // slightly less than 1123px to account for browser print margins
+        // Always measure the card at its natural (unscaled, 100% wide) layout. Measuring while the
+        // previous scale was applied made the height depend on the scale (the box is widened by
+        // 1/scale), so a card whose height sat near the limit flipped between two scales forever
+        // and React aborted with "Maximum update depth exceeded" (#185).
+        const prevTransform = el.style.transform;
+        const prevWidth = el.style.width;
+        el.style.transform = 'none';
+        el.style.width = '100%';
+        const height = el.scrollHeight;
+        el.style.transform = prevTransform;
+        el.style.width = prevWidth;
+        const next = height > A4_HEIGHT ? A4_HEIGHT / height : 1;
+        // Ignore tiny differences so this can never ping-pong.
+        setScale(prev => (Math.abs(prev - next) < 0.005 ? prev : next));
     }, [renderedContent, showFeeStrip]);
 
     return (
