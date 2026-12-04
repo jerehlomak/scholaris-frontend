@@ -414,6 +414,8 @@ export default function ExportResults() {
                                     resultShowSignature: dataItem.schoolSettings.resultShowSignature ?? true,
                                     resultShowNextTermFees: dataItem.schoolSettings.resultShowNextTermFees ?? false,
                                     traitConfiguration: dataItem.schoolSettings.traitConfiguration,
+                                    display: dataItem.schoolSettings.display,
+                                    signatures: dataItem.schoolSettings.signatures,
                                 } : { schoolName: 'School Name' };
 
                                 return (

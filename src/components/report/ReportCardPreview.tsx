@@ -1,5 +1,7 @@
 import React from 'react';
 import { CommentBasedReportCard } from './CommentBasedReportCard';
+import { formatNextTermFee } from '../report-blocks/formatFee';
+import { resolveTermDates } from '../report-blocks/termDates';
 
 // ─── TYPES ────────────────────────────────────────────────────────────────────
 export interface GradeRule {
@@ -331,8 +333,11 @@ export const ReportCardPreview: React.FC<ReportCardPreviewProps> = ({
 
     const primary = cfg.primaryColor || '#1E4DA6';
     const headerBg = cfg.headerBg || '#1E4DA6';
-    const showBorder = school.resultShowBorder ?? true;
-    const showSignature = school.resultShowSignature ?? true;
+    // Display Toggles (Result Settings) are the school-wide master switches — same as the block
+    // templates. `on('key')` is true unless the school explicitly turned that toggle off.
+    const dt: Record<string, any> = school.display || {};
+    const on = (key: string) => dt[key] !== false;
+    const showBorder = dt.showBorder ?? school.resultShowBorder ?? true;
     const borderColor = cfg.tableBorderColor || '#d1d5db';
     const fontFamily = cfg.fontFamily === 'sans' ? 'Arial, sans-serif' : cfg.fontFamily === 'mono' ? 'Courier New, monospace' : 'Georgia, Times New Roman, serif';
     // `autoColumns` (the "Classic" gallery preset) builds the score columns from
@@ -382,12 +387,19 @@ export const ReportCardPreview: React.FC<ReportCardPreviewProps> = ({
     const isSecondary = levelStr.includes('secondary') || nameStr.includes('sss') || nameStr.includes('jss') || nameStr.includes('senior') || nameStr.includes('junior');
     const isPrimaryNursery = levelStr.includes('primary') || levelStr.includes('nursery') || nameStr.includes('primary') || nameStr.includes('nursery') || nameStr.includes('basic') || nameStr.includes('creche');
 
-    const showHeadComment = resolveBool(cfg.showHeadComment, true) && !isSecondary;
-    const showPrincipalComment = resolveBool(cfg.showPrincipalComment, true) && !isPrimaryNursery;
+    const showHeadComment = resolveBool(cfg.showHeadComment, true) && !isSecondary && on('showHeadTeacherRemark');
+    const showPrincipalComment = resolveBool(cfg.showPrincipalComment, true) && !isPrimaryNursery && on('showHeadTeacherRemark');
+    const showTeacherComment = resolveBool(cfg.showTeacherComment, true) && on('showClassTeacherRemark');
+    const showAvgCol = resolveBool(cfg.showClassAverage, true) && on('showSubjectClassAverage');
 
-    const finalShowClassPosition = resolveBool(cfg.showClassPosition ?? cfg.showOverallPosition, true) && resolveBool(school.display?.showClassPosition, true);
+    const { termEnd: termEndText, nextTermBegins: nextTermBeginsText } = resolveTermDates({ student, comments });
+    const showTermEndText = on('showTermEnds');
+    // Next Term Begins: the school's Display Toggle decides (default on), like the block templates.
+    const showNextTermText = on('showNextTermBegins');
+
+    const finalShowClassPosition =resolveBool(cfg.showClassPosition ?? cfg.showOverallPosition, true) && resolveBool(school.display?.showClassPosition, true);
     const finalShowSubjectPosition = resolveBool(cfg.showSubjectPosition, false) && resolveBool(school.display?.showSubjectPosition, true);
-    const traitGroups = resolveBool(cfg.showTraitRatings, false) ? buildTraitGroups(school.traitConfiguration, traits) : [];
+    const traitGroups = resolveBool(cfg.showTraitRatings, false) && on('showTraits') ?buildTraitGroups(school.traitConfiguration, traits) : [];
     const traitScale = traitGroups.find(g => g.scale.length > 0)?.scale || [];
 
     return (
@@ -469,18 +481,18 @@ export const ReportCardPreview: React.FC<ReportCardPreviewProps> = ({
                 <div style={{ flex: 1, padding: '8px 10px' }}>
                     <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                         <tbody>
-                            <InfoRow label="Student's Name" value={student.name} style={{ fontWeight: 700, fontSize: 13 }} />
-                            {cfg.showAdmissionNo && <InfoRow label="Admission No." value={student.admissionNo} />}
-                            {cfg.showClass && <InfoRow label="Class" value={student.className} />}
-                            {cfg.showSession && <InfoRow label="Session" value={student.academicYear} />}
-                            {cfg.showTerm && <InfoRow label="Term" value={student.term} />}
-                            {cfg.showGender && <InfoRow label="Gender" value={student.gender} />}
-                            {cfg.showAge && student.dateOfBirth && <InfoRow label="Age" value={`${calcAge(student.dateOfBirth)} years`} />}
+                            {on('showStudentName') && <InfoRow label="Student's Name" value={student.name} style={{ fontWeight: 700, fontSize: 13 }} />}
+                            {cfg.showAdmissionNo && on('showStudentId') && <InfoRow label="Admission No." value={student.admissionNo} />}
+                            {cfg.showClass && on('showClass') && <InfoRow label="Class" value={student.className} />}
+                            {cfg.showSession && on('showAcademicYear') && <InfoRow label="Session" value={student.academicYear} />}
+                            {cfg.showTerm && on('showTerm') && <InfoRow label="Term" value={student.term} />}
+                            {cfg.showGender && on('showGender') && <InfoRow label="Gender" value={student.gender} />}
+                            {cfg.showAge && on('showAge') && student.dateOfBirth && <InfoRow label="Age" value={`${calcAge(student.dateOfBirth)} years`} />}
                             {cfg.showTeacherName && student.teacherName && <InfoRow label="Form Teacher" value={student.teacherName} />}
                         </tbody>
                     </table>
                 </div>
-                {cfg.showStudentPhoto && (
+                {cfg.showStudentPhoto && on('showStudentPicture') && (
                     <div style={{ width: 80, minHeight: 100, borderLeft: borderStyle, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, backgroundColor: '#f8f9fa' }}>
                         {student.photoUrl ? (
                             <img src={student.photoUrl} alt="Student" style={{ width: 76, height: 96, objectFit: 'cover' }} />
@@ -508,7 +520,7 @@ export const ReportCardPreview: React.FC<ReportCardPreviewProps> = ({
                                 <th key={col.id} style={{ ...thStyle, width: col.width ? `${col.width}px` : undefined }}>{col.name}</th>
                             ))}
                             {visibleCols.find(c => c.key === 'total') && <th style={{ ...thStyle, backgroundColor: '#1e4db7' }}>Total</th>}
-                            {resolveBool(cfg.showClassAverage, true) && <th style={{ ...thStyle, backgroundColor: '#1e4db7' }}>Avg</th>}
+                            {showAvgCol && <th style={{ ...thStyle, backgroundColor: '#1e4db7' }}>Avg</th>}
                             {resolveBool(cfg.showHighestInClass, false) && <th style={{ ...thStyle, backgroundColor: '#1e4db7' }}>High</th>}
                             {resolveBool(cfg.showLowestInClass, false) && <th style={{ ...thStyle, backgroundColor: '#1e4db7' }}>Low</th>}
                             {finalShowSubjectPosition && <th style={{ ...thStyle, backgroundColor: '#1e4db7' }}>Pos</th>}
@@ -528,7 +540,7 @@ export const ReportCardPreview: React.FC<ReportCardPreviewProps> = ({
                                 {visibleCols.find(c => c.key === 'total') && (
                                     <td style={{ ...tdStyle, fontWeight: 700 }}>{r.totalScore ?? '-'}</td>
                                 )}
-                                {resolveBool(cfg.showClassAverage, true) && (
+                                {showAvgCol && (
                                     <td style={tdStyle}>{r.classAvgScore?.toFixed(1) ?? '-'}</td>
                                 )}
                                 {resolveBool(cfg.showHighestInClass, false) && (
@@ -560,7 +572,7 @@ export const ReportCardPreview: React.FC<ReportCardPreviewProps> = ({
                             {visibleCols.find(c => c.key === 'total') && (
                                 <td style={{ ...tdStyle, fontWeight: 700, color: primary }}>{grandTotal}</td>
                             )}
-                            {resolveBool(cfg.showClassAverage, true) && <td style={tdStyle}>{summary.classAverage ?? '-'}</td>}
+                            {showAvgCol && <td style={tdStyle}>{summary.classAverage ?? '-'}</td>}
                             {resolveBool(cfg.showHighestInClass, false) && <td style={tdStyle}>-</td>}
                             {resolveBool(cfg.showLowestInClass, false) && <td style={tdStyle}>-</td>}
                             {finalShowSubjectPosition && <td style={tdStyle}>-</td>}
@@ -578,7 +590,7 @@ export const ReportCardPreview: React.FC<ReportCardPreviewProps> = ({
                             {visibleCols.find(c => c.key === 'total') && (
                                 <td style={{ ...tdStyle, fontWeight: 700, color: primary }}>{avgScore}%</td>
                             )}
-                            {resolveBool(cfg.showClassAverage, true) && <td style={tdStyle}>-</td>}
+                            {showAvgCol && <td style={tdStyle}>-</td>}
                             {resolveBool(cfg.showHighestInClass, false) && <td style={tdStyle}>-</td>}
                             {resolveBool(cfg.showLowestInClass, false) && <td style={tdStyle}>-</td>}
                             {finalShowSubjectPosition && <td style={tdStyle}>-</td>}
@@ -651,16 +663,16 @@ export const ReportCardPreview: React.FC<ReportCardPreviewProps> = ({
                                 {finalShowClassPosition && summary.overallPosition != null && (
                                     <InfoRow label="Position" value={ordinal(summary.overallPosition)} />
                                 )}
-                                <InfoRow label="Subjects" value={String(summary.totalSubjects)} />
-                                {!isCumulative && <InfoRow label="Total Score" value={String(summary.totalScore)} />}
-                                <InfoRow label="Average" value={String(isCumulative ? summary.cumulativeAverage || summary.average : summary.average) + '%'} />
+                                {on('showTotalSubjects') && <InfoRow label="Subjects" value={String(summary.totalSubjects)} />}
+                                {!isCumulative && on('showOutof') && <InfoRow label="Total Score" value={String(summary.totalScore)} />}
+                                {on('showFinalAverage') && <InfoRow label="Average" value={String(isCumulative ? summary.cumulativeAverage || summary.average : summary.average) + '%'} />}
                             </tbody>
                         </table>
                     </div>
                 )}
 
                 {/* Attendance */}
-                {resolveBool(cfg.showAttendance, true) && (
+                {resolveBool(cfg.showAttendance, true) && on('showAttendance') && (
                     <div style={{ minWidth: 140, border: borderStyle, borderRadius: 4, overflow: 'hidden' }}>
                         <div style={{ backgroundColor: primary, color: '#fff', fontWeight: 700, fontSize: '10px', padding: '3px 8px', textTransform: 'uppercase' }}>Attendance</div>
                         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
@@ -748,7 +760,7 @@ export const ReportCardPreview: React.FC<ReportCardPreviewProps> = ({
                 
                 {(!school?.signatures || school.signatures.length === 0) ? (
                     <div style={{ display: 'flex', gap: 0 }}>
-                        {resolveBool(cfg.showTeacherComment, true) && (
+                        {showTeacherComment && (
                             <div style={{ flex: 1, padding: '7px 10px', borderRight: (showHeadComment || showPrincipalComment) ? borderStyle : 'none' }}>
                                 <div style={{ fontSize: '9px', fontWeight: 700, textTransform: 'uppercase', color: '#555', marginBottom: 2 }}>{cfg.formTeacherTitle || "Form Teacher's Remark"}</div>
                                 <div style={{ fontSize: '11px', minHeight: 28, fontStyle: comments?.teacherComment ? 'normal' : 'italic', color: comments?.teacherComment ? '#333' : '#aaa' }}>
@@ -775,7 +787,13 @@ export const ReportCardPreview: React.FC<ReportCardPreviewProps> = ({
                     </div>
                 ) : (
                     <div style={{ display: 'flex', gap: 0 }}>
-                        {school.signatures.map((sig: any, idx: number) => {
+                        {school.signatures.filter((sig: any) => {
+                            // Per-role Display Toggles also apply to the configured signature columns.
+                            const k = (sig.roleName || '').toLowerCase();
+                            const headRole = k.includes('head') || k.includes('principal') || k.includes('director');
+                            const teacherRole = !headRole && (k.includes('class') || k.includes('form') || k.includes('teacher'));
+                            return !(teacherRole && !on('showClassTeacherRemark')) && !(headRole && !on('showHeadTeacherRemark'));
+                        }).map((sig: any, idx: number, arr: any[]) => {
                             let text: string | undefined | null = '';
                             let nComments = (comments as any)?.narrativeComments || {};
                             if (typeof nComments === 'string') {
@@ -791,35 +809,38 @@ export const ReportCardPreview: React.FC<ReportCardPreviewProps> = ({
                             }
 
                             return (
-                                <div key={sig.id || idx} style={{ flex: 1, padding: '7px 10px', borderRight: idx !== (school.signatures?.length || 0) - 1 ? borderStyle : 'none' }}>
+                                <div key={sig.id || idx} style={{ flex: 1, padding: '7px 10px', borderRight: idx !== arr.length - 1 ? borderStyle : 'none' }}>
                                     <div style={{ fontSize: '9px', fontWeight: 700, textTransform: 'uppercase', color: '#555', marginBottom: 2 }}>{sig.roleName}'s Remark</div>
                                     <div style={{ fontSize: '11px', minHeight: 28, fontStyle: text ? 'normal' : 'italic', color: text ? '#333' : '#aaa' }}>
                                         {text || 'No remark entered yet.'}
                                     </div>
-                                    <div style={{ marginTop: '10px', textAlign: 'center' }}>
+                                    {on('showSignatures') && <div style={{ marginTop: '10px', textAlign: 'center' }}>
                                         {sig.url ? (
                                             <img src={sig.url} alt={sig.roleName} style={{ height: '35px', objectFit: 'contain', marginBottom: '4px' }} />
                                         ) : (
                                             <div style={{ height: '35px', borderBottom: '1px dotted #ccc', width: '100%', marginBottom: '4px' }}></div>
                                         )}
                                         <div style={{ fontSize: '9px', fontWeight: 'bold', color: '#555' }}>Sign/Date</div>
-                                    </div>
+                                    </div>}
                                 </div>
                             );
                         })}
                     </div>
                 )}
 
-                {((cfg.showNextTerm && (comments?.nextTermBegins || comments?.promotedTo)) || school.resultShowNextTermFees) && (
+                {((showNextTermText && nextTermBeginsText) || (cfg.showPromotedTo && comments?.promotedTo) || (showTermEndText && termEndText) || (school.resultShowNextTermFees && formatNextTermFee(summary.nextTermFee))) && (
                     <div style={{ backgroundColor: '#f8fafc', padding: '6px 10px', borderTop: borderStyle, display: 'flex', flexWrap: 'wrap', gap: 24, fontSize: '11px' }}>
-                        {cfg.showNextTerm && comments?.nextTermBegins && (
-                            <span><strong>Next Term Begins:</strong> {comments.nextTermBegins}</span>
+                        {showTermEndText && termEndText && (
+                            <span><strong>Term Ends:</strong> {termEndText}</span>
+                        )}
+                        {showNextTermText && nextTermBeginsText && (
+                            <span><strong>Next Term Begins:</strong> {nextTermBeginsText}</span>
                         )}
                         {cfg.showPromotedTo && comments?.promotedTo && (
                             <span><strong>Promoted To:</strong> {comments.promotedTo}</span>
                         )}
-                        {school.resultShowNextTermFees && (
-                            <span style={{ color: '#991b1b' }}><strong>Next Term Fees:</strong> {summary.nextTermFee ? `₦${Number(summary.nextTermFee).toLocaleString()}` : 'Please refer to portal/invoice'}</span>
+                        {school.resultShowNextTermFees && formatNextTermFee(summary.nextTermFee) && (
+                            <span style={{ color: '#991b1b' }}><strong>Next Term Fees:</strong> {formatNextTermFee(summary.nextTermFee)}</span>
                         )}
                     </div>
                 )}

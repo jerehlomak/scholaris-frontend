@@ -177,7 +177,13 @@ export default function PrintBatch() {
                     );
                 }
 
-                const effectiveConfig = { ...(overrideConfig || studentData.templateConfig || DEFAULT_CFG), globalSettings };
+                // Use the per-student schoolSettings from the batch response: the backend already resolved
+                // the right section's display toggles / signatures / traits there (the raw settings record
+                // from the unified endpoint has them unresolved), matching every other results page.
+                const effectiveConfig = {
+                    ...(overrideConfig || studentData.templateConfig || DEFAULT_CFG),
+                    globalSettings: { ...globalSettings, schoolSettings: studentData.schoolSettings || globalSettings.schoolSettings }
+                };
                 return (
                     // One boundary per student, not one around the whole
                     // batch — previously a single bad card took down every

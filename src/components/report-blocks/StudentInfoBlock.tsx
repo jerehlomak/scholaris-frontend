@@ -1,4 +1,5 @@
 import React from 'react';
+import { resolveTermDates } from './termDates';
 
 export default function StudentInfoBlock({ data, config, toggles, masterConfig }: { data: any, config?: any, toggles?: any, masterConfig?: any }) {
     // Only use the explicitly ordered fields from config (or fallback)
@@ -40,21 +41,40 @@ export default function StudentInfoBlock({ data, config, toggles, masterConfig }
         return true;
     });
 
-    // Fallback static map for dummy data if dynamic fields are used
+    const termDates = resolveTermDates(data);
+
+    // Age comes from the student's real date of birth; never a placeholder.
+    let ageText = '';
+    const dobRaw = s.dateOfBirth || s.dob;
+    if (s.age) ageText = String(s.age);
+    else if (dobRaw) {
+        const dob = new Date(dobRaw);
+        if (!isNaN(dob.getTime())) {
+            const now = new Date();
+            let yrs = now.getFullYear() - dob.getFullYear();
+            if (now.getMonth() < dob.getMonth() || (now.getMonth() === dob.getMonth() && now.getDate() < dob.getDate())) yrs--;
+            if (yrs >= 0 && yrs < 100) ageText = `${yrs} Years`;
+        }
+    }
+
+    // Real values only — no demo fallbacks. Core identity fields show a dash when missing;
+    // optional fields (Gender, Age, Club, term dates) are left off the card when there is no value.
     const valMap: Record<string, string> = {
-        'Student Name': s.name || 'Amara Johnson',
-        'Class': s.className || s.class || 'Grade 8B',
-        'Academic Year': s.academicYear || s.session || '2025 / 2026',
-        'Student ID': s.admissionNo || 'SKL-20240198',
-        'Term': s.term || 'Second Term',
+        'Student Name': s.name || '—',
+        'Class': s.className || s.class || '—',
+        'Academic Year': s.academicYear || s.session || '—',
+        'Student ID': s.admissionNo || '—',
+        'Term': s.term || '—',
         'Date Issued': new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-        'Gender': s.gender || 'Female',
-        'Date of Birth': s.dateOfBirth || s.dob || '14 Oct 2012',
-        'Age': s.age || '13 Years',
-        'Club & Society': s.club || '—',
-        'Next Term Begins': data?.comments?.nextTermBegins || s.nextTermBegins || 'Sept 10, 2026',
-        'Term Ends': s.termEnds || 'July 20, 2026',
+        'Gender': s.gender || '',
+        'Date of Birth': dobRaw ? new Date(dobRaw).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '',
+        'Age': ageText,
+        'Club & Society': s.club || '',
+        'Next Term Begins': termDates.nextTermBegins || '',
+        'Term Ends': termDates.termEnd || '',
     };
+    const OPTIONAL_FIELDS = ['Gender', 'Date of Birth', 'Age', 'Club & Society', 'Next Term Begins', 'Term Ends'];
+    fields = fields.filter(f => !(OPTIONAL_FIELDS.includes(f) && !valMap[f]));
 
     const cols = config?.layoutCols || 4;
     const gridClass = cols === 2 ? 'grid-cols-2' : cols === 3 ? 'grid-cols-3' : 'grid-cols-4';

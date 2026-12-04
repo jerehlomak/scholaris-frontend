@@ -1,4 +1,6 @@
 import React from 'react';
+import { formatNextTermFee } from './formatFee';
+import { resolveTermDates } from './termDates';
 
 /**
  * BorderedStudentInfoBlock — the fully-bordered admission/attendance/grades
@@ -33,6 +35,7 @@ export default function BorderedStudentInfoBlock({ data, design, config, toggles
     const t = toggles || {};
     const primaryColor = design?.primaryColor || config?.primaryColor || '#0B1F4E';
 
+    const termDates = resolveTermDates(data);
     const daysOpened = att.opened || att.total || (att.present || 0) + (att.absent || 0) || '—';
     const showAttendanceFields = t.showAttendance ?? true;
 
@@ -51,11 +54,11 @@ export default function BorderedStudentInfoBlock({ data, design, config, toggles
         { key: 'admissionNo', label: 'Admission No', value: s.admissionNo || '—', on: t.showStudentId ?? true },
         { key: 'class', label: 'Class', value: s.className || '—', on: t.showClass ?? true },
         { key: 'classSize', label: 'No. in Class', value: sum.studentsInClass || sum.totalStudents || '—', on: t.showTotalStudents ?? true },
-        { key: 'termEnd', label: 'Term End', value: s.termEndDate || '—', on: t.showTermEnds ?? true },
+        { key: 'termEnd', label: 'Term End', value: termDates.termEnd || '—', on: t.showTermEnds ?? true },
         { key: 'daysOpened', label: 'Days Opened', value: daysOpened, on: showAttendanceFields },
         { key: 'present', label: 'Present', value: att.present ?? '—', on: showAttendanceFields },
         { key: 'absent', label: 'Absent', value: att.absent ?? '—', on: showAttendanceFields },
-        { key: 'nextTerm', label: 'Next Term', value: s.nextTermStartDate || '—', on: t.showNextTermBegins ?? true },
+        { key: 'nextTerm', label: 'Next Term', value: termDates.nextTermBegins || '—', on: t.showNextTermBegins ?? true },
         { key: 'finalAverage', label: 'Final Average', value: sum.average ? `${sum.average}` : '—', on: t.showFinalAverage ?? true },
         { key: 'highestAverage', label: 'Highest Average', value: sum.highestAvg ? `${sum.highestAvg}` : '—', on: t.showHighestAvgClass ?? true },
         { key: 'lowestAverage', label: 'Lowest Average', value: sum.lowestAvg ? `${sum.lowestAvg}` : '—', on: t.showLowestAvgClass ?? true },
@@ -67,7 +70,7 @@ export default function BorderedStudentInfoBlock({ data, design, config, toggles
                 </span>
             )
         },
-        { key: 'nextTermFees', label: 'Next Term Fees', value: sum.nextTermFee ? Number(sum.nextTermFee).toLocaleString() : '—', on: t.showNextTermFees ?? true },
+        { key: 'nextTermFees', label: 'Next Term Fees', value: formatNextTermFee(sum.nextTermFee) || '—', on: t.showNextTermFees ?? true },
     ];
 
     const visibleFields = allFields.filter(f => f.on);
@@ -79,8 +82,29 @@ export default function BorderedStudentInfoBlock({ data, design, config, toggles
 
     const showPosition = t.showClassPosition ?? true;
 
+    // Same rule StudentInfoBlock uses, so the school's "Student Passport Picture"
+    // Display Toggle (and the block's own `studentPicture` prop) controls this too.
+    const showPicture = t.showStudentPicture === false ? false : (config?.studentPicture ?? true);
+    const photoSrc = s.photoUrl || s.photo;
+
     return (
-        <div className="mb-3" style={{ color: primaryColor }}>
+        <div className="mb-3 flex items-start gap-2" style={{ color: primaryColor }}>
+            {/* Passport photo — fixed 3:4 portrait box (not stretched to the grid's height, which
+                would make it a tall thin strip that crops faces). object-top keeps the face
+                in frame if a photo isn't exactly 3:4. */}
+            {showPicture && (
+                <div className="w-[90px] h-[120px] shrink-0 border-2 overflow-hidden bg-gray-100" style={{ borderColor: primaryColor }}>
+                    {photoSrc ? (
+                        <img src={photoSrc} alt="Student" className="w-full h-full object-cover object-top" />
+                    ) : (
+                        <div className="w-full h-full flex flex-col items-center justify-center text-gray-400">
+                            <svg className="w-7 h-7 mb-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+                            <span className="text-[7px] font-bold">NO PHOTO</span>
+                        </div>
+                    )}
+                </div>
+            )}
+            <div className="flex-1 min-w-0">
             {/* Student name banner */}
             {(t.showStudentName ?? true) && (
                 <div className="border-2 text-center font-bold text-[13px] py-1.5" style={{ borderColor: primaryColor }}>
@@ -114,6 +138,7 @@ export default function BorderedStudentInfoBlock({ data, design, config, toggles
                     Position: {sum.overallPosition ? ordinal(Number(sum.overallPosition)) : '—'}
                 </div>
             )}
+            </div>
         </div>
     );
 }

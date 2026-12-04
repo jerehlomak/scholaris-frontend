@@ -120,6 +120,18 @@ export function AcademicSessions() {
         } catch { toast.error('Failed to toggle lock'); }
     };
 
+    const handleTermDate = async (termId: string, field: 'startDate' | 'endDate', value: string) => {
+        const previous = terms;
+        setTerms(prev => prev.map(t => t.id === termId ? { ...t, [field]: value || null } : t));
+        try {
+            await axios.put(`/api/v1/terms/${termId}`, { [field]: value || null }, { withCredentials: true });
+            toast.success('Term date saved');
+        } catch (err: any) {
+            setTerms(previous);
+            toast.error(err.response?.data?.msg || 'Failed to save date');
+        }
+    };
+
     const handleDeleteTerm = async (termId: string) => {
         if (!confirm('Are you sure you want to delete this term?')) return;
         try {
@@ -223,10 +235,17 @@ export function AcademicSessions() {
                                                             {term.isActive && <span className="bg-emerald-100 text-emerald-700 text-[10px] font-bold px-2 py-0.5 rounded-full">ACTIVE CURRENT</span>}
                                                             {term.isLocked && <span className="bg-amber-100 text-amber-700 text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1"><Lock className="h-3 w-3" /> LOCKED</span>}
                                                         </div>
-                                                        <p className="text-xs text-slate-400 mt-1">
-                                                            {term.startDate && `Starts: ${new Date(term.startDate).toLocaleDateString()} `}
-                                                            {term.endDate && `| Ends: ${new Date(term.endDate).toLocaleDateString()}`}
-                                                        </p>
+                                                        <div className="flex flex-wrap items-center gap-3 mt-2">
+                                                            <label className="text-[11px] font-semibold text-slate-500 flex items-center gap-1.5">
+                                                                Begins
+                                                                <input type="date" value={term.startDate ? term.startDate.slice(0, 10) : ''} onChange={e => handleTermDate(term.id, 'startDate', e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1 text-xs outline-none focus:border-[#1E4DA6]/60" />
+                                                            </label>
+                                                            <label className="text-[11px] font-semibold text-slate-500 flex items-center gap-1.5">
+                                                                Ends
+                                                                <input type="date" value={term.endDate ? term.endDate.slice(0, 10) : ''} onChange={e => handleTermDate(term.id, 'endDate', e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1 text-xs outline-none focus:border-[#1E4DA6]/60" />
+                                                            </label>
+                                                        </div>
+                                                        <p className="text-[10px] text-slate-400 mt-1">Shown on report cards as "Term End" and (for the previous term) "Next Term Begins".</p>
                                                     </div>
                                                     
                                                     <div className="flex items-center gap-2">

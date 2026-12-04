@@ -975,6 +975,7 @@ const AUTO_TOGGLES = [
   { key: 'showElectiveFailed', label: 'No. of Elective Subjects Failed' },
   { key: 'showTotalSubjects', label: 'Total No. of Subjects Offered' },
   { key: 'showNextTermFees', label: 'Next Term Fees' },
+  { key: 'showTraits', label: 'Trait Ratings (your trait groups)' },
   { key: 'parentTranscriptAccess', label: 'Parent Transcript Access' },
   // Additional blocks
   { key: 'showAttendance', label: 'Attendance Block' },
@@ -982,8 +983,6 @@ const AUTO_TOGGLES = [
   { key: 'showHeadTeacherRemark', label: 'Head Teacher or Principal Remark' },
   { key: 'showAcademicSummaryCards', label: 'Academic Summary Cards' },
   { key: 'showNarrative', label: 'Narrative Block' },
-  { key: 'showCumulativeSummary', label: 'Cumulative Summary' },
-  { key: 'showStatistics', label: 'Statistics Block' },
 ];
 
 const MANUAL_TOGGLES = [
@@ -1028,6 +1027,9 @@ function DisplayTab() {
           [...AUTO_TOGGLES, ...MANUAL_TOGGLES, ...BLOCK_TOGGLES].forEach(t => def[t.key] = true);
           setToggles(def);
         }
+        // Parent Transcript Access is enforced by the backend from its own settings column,
+        // not from the display JSON — so the column is the source of truth for this switch.
+        setToggles(p => ({ ...p, parentTranscriptAccess: !!r.data.settings?.parentTranscriptAccess }));
         if (r.data.settings?.resultConfig?.headerLayoutMode) {
           setHeaderLayoutMode(r.data.settings.resultConfig.headerLayoutMode);
         }
@@ -1049,8 +1051,9 @@ function DisplayTab() {
       const r = await axios.get(`${API}/school-settings`, { withCredentials: true });
       const currentConfig = r.data.settings?.resultConfig || {};
       await axios.patch(`${API}/school-settings`, {
-        resultConfig: { 
-          ...currentConfig, 
+        parentTranscriptAccess: !!toggles.parentTranscriptAccess,
+        resultConfig: {
+          ...currentConfig,
           display: toggles, 
           headerLayoutMode: headerLayoutMode,
           layoutDensity: layoutDensity,
@@ -1477,14 +1480,10 @@ function GeneralTab() {
           
           <div className="col-span-1 md:col-span-2 mt-2">
             <h4 className="font-semibold text-sm text-gray-800 border-b pb-2 mb-2">Term Details</h4>
-          </div>
-          <div>
-            <label className="text-xs font-bold text-gray-500 uppercase">Term End Date</label>
-            <input type="date" value={config.termEndDate} onChange={e => setConfig(p => ({ ...p, termEndDate: e.target.value }))} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm mt-1" />
-          </div>
-          <div>
-            <label className="text-xs font-bold text-gray-500 uppercase">Next Term Resumes</label>
-            <input type="date" value={config.nextTermStartDate} onChange={e => setConfig(p => ({ ...p, nextTermStartDate: e.target.value }))} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm mt-1" />
+            <p className="text-xs text-gray-500">
+              "Term End" and "Next Term Begins" on report cards come from the term dates in Settings → Academic Sessions
+              (each term's Begins / Ends dates). Next Term Begins is the start date of the next term.
+            </p>
           </div>
           <div className="col-span-1 md:col-span-2">
             <label className="text-xs font-bold text-gray-500 uppercase">Report Title Label</label>
@@ -1573,11 +1572,39 @@ function GeneralTab() {
 function VisibilityTab() {
   const [categories, setCategories] = useState<{id: string, name: string, isClass: boolean, rawVal: string}[]>([]);
   const [selectedId, setSelectedId] = useState('');
-  const [term, setTerm] = useState('First Term');
-  const [year, setYear] = useState(new Date().getFullYear() + '/' + (new Date().getFullYear() + 1));
+  // Year/term options come from what the admin created (Settings → Academic Sessions), not free text.
+  const [term, setTerm] = useState('');
+  const [year, setYear] = useState('');
+  const [allTerms, setAllTerms] = useState<any[]>([]);
   const [status, setStatus] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  const yearOptions: string[] = Array.from(
+    new Map(allTerms.filter(t => t.session?.name).map(t => [t.session.name, t.session])).values()
+  )
+    .sort((a: any, b: any) => (new Date(b.startDate || 0).getTime() - new Date(a.startDate || 0).getTime()) || String(b.name).localeCompare(String(a.name)))
+    .map((s: any) => s.name);
+  const termOptions: string[] = allTerms.filter(t => t.session?.name === year).map(t => t.name);
+
+  useEffect(() => {
+    axios.get(`${API}/terms`, { withCredentials: true }).then(res => {
+      const list: any[] = res.data.terms || [];
+      setAllTerms(list);
+      const active = list.find(t => t.isActive) || list[list.length - 1];
+      if (active?.session?.name) {
+        setYear(active.session.name);
+        setTerm(active.name);
+      }
+    }).catch(console.error);
+  }, []);
+
+  const handleYearChange = (newYear: string) => {
+    setYear(newYear);
+    const inYear = allTerms.filter(t => t.session?.name === newYear);
+    const preferred = inYear.find(t => t.isActive) || inYear[0];
+    setTerm(preferred ? preferred.name : '');
+  };
 
   useEffect(() => {
     Promise.all([
@@ -1594,10 +1621,10 @@ function VisibilityTab() {
   }, []);
 
   const fetchStatus = useCallback(async () => {
-    if (!selectedId) return;
+    if (!selectedId || !year || !term) return;
     const cat = categories.find(c => c.id === selectedId);
     if (!cat) return;
-    
+
     setLoading(true);
     try {
       // We will create a generic endpoint or just use release-status endpoint in backend
@@ -1655,13 +1682,16 @@ function VisibilityTab() {
               {categories.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
             </SelectContent>
           </Select>
-          <input type="text" value={year} onChange={e => setYear(e.target.value)} placeholder="2026/2027" className="border border-gray-200 rounded-lg px-3 py-2 text-sm w-32 outline-none focus:border-[#1E4DA6]" />
-          <Select value={term} onValueChange={setTerm}>
-            <SelectTrigger className="w-full sm:w-48 bg-white"><SelectValue /></SelectTrigger>
+          <Select value={year} onValueChange={handleYearChange}>
+            <SelectTrigger className="w-full sm:w-40 bg-white"><SelectValue placeholder="Select Session" /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="First Term">First Term</SelectItem>
-              <SelectItem value="Second Term">Second Term</SelectItem>
-              <SelectItem value="Third Term">Third Term</SelectItem>
+              {yearOptions.map(y => <SelectItem key={y} value={y}>{y}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={term} onValueChange={setTerm}>
+            <SelectTrigger className="w-full sm:w-48 bg-white"><SelectValue placeholder="Select Term" /></SelectTrigger>
+            <SelectContent>
+              {termOptions.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>

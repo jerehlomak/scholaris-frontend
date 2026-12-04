@@ -158,7 +158,7 @@ export const TEMPLATE_PRESETS: TemplatePreset[] = [
     {
         id: 'continuous-assessment',
         name: 'Continuous Assessment',
-        description: 'The dense, all-on-one-page CA/Exam sheet most Nigerian primary and junior-secondary schools already use — full subject breakdown plus a Psychomotor & Affective domain rating grid.',
+        description: 'The dense, all-on-one-page CA/Exam sheet most Nigerian primary and junior-secondary schools already use — full subject breakdown plus a grid of the trait ratings your school has set up.',
         tag: 'Detailed',
         config: {
             blocks: [
@@ -187,7 +187,7 @@ export const TEMPLATE_PRESETS: TemplatePreset[] = [
     {
         id: 'ledger',
         name: 'Ledger',
-        description: 'A dense, all-on-one-page CA sheet built from an uploaded reference format: a bordered admission/attendance/grades grid, color-coded remark badges right in the subject table, and Affective/Psychomotor ratings alongside a grading-key legend in a sidebar next to the results — 20+ subjects on a single page without shrinking to fit two.',
+        description: 'A dense, all-on-one-page CA sheet built from an uploaded reference format: a bordered admission/attendance/grades grid, color-coded remark badges right in the subject table, and the trait ratings your school has set up alongside a grading-key legend in a sidebar next to the results — 20+ subjects on a single page without shrinking to fit two.',
         tag: 'Legacy CA',
         config: {
             blocks: [
@@ -280,7 +280,7 @@ export const OPTIONAL_BLOCKS: { id: string; label: string }[] = [
     { id: 'b-comments', label: "Teacher's / Principal's comments" },
     { id: 'b-remarks', label: 'Remarks' },
     { id: 'b-signatures', label: 'Signatures line' },
-    { id: 'b-domain-ratings', label: 'Psychomotor & Affective domain ratings' }
+    { id: 'b-domain-ratings', label: 'Trait ratings (your trait groups)' }
 ];
 
 /**

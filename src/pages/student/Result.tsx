@@ -14,9 +14,6 @@ import PinValidationModal from '../../components/shared/PinValidationModal';
 import { mobileSafePrint } from '../../lib/printUtils';
 import { ErrorBoundary } from '../../components/ErrorBoundary';
 
-const TERMS = ['First Term', 'Second Term', 'Third Term'];
-const YEARS = ['2023/2024', '2024/2025', '2025/2026'];
-
 const DEFAULT_CFG: TemplateConfig = {
     showSchoolLogo: true, showSchoolAddress: true, showStudentPhoto: true,
     showAdmissionNo: true, showClass: true, showSession: true, showTerm: true,
@@ -60,8 +57,9 @@ function ordinal(n: number | string | undefined | null): string {
 
 export default function Result() {
     const [activeTab, setActiveTab] = useState<'current'|'legacy'>('current');
-    const [term, setTerm] = useState(TERMS[0]);
-    const [year, setYear] = useState('2025/2026');
+    // Session/term options come from what the school admin created (Settings → Academic Sessions).
+    const [term, setTerm] = useState('');
+    const [year, setYear] = useState('');
     const [showCard, setShowCard] = useState(false);
     const [cardData, setCardData] = useState<any>(null);
     const [cardLoading, setCardLoading] = useState(false);
@@ -126,8 +124,38 @@ export default function Result() {
         } else { window.print(); }
     };
 
+    const { data: termsData, isLoading: termsLoading } = useSWR('/api/v1/terms', fetcher);
+    const allTerms: any[] = termsData?.terms || [];
+
+    // Years = sessions the admin created (newest first). Terms = terms created under the chosen session.
+    const yearOptions: string[] = Array.from(
+        new Map(allTerms.filter(t => t.session?.name).map(t => [t.session.name, t.session])).values()
+    )
+        .sort((a: any, b: any) => (new Date(b.startDate || 0).getTime() - new Date(a.startDate || 0).getTime()) || String(b.name).localeCompare(String(a.name)))
+        .map((s: any) => s.name);
+    const termOptions: string[] = allTerms.filter(t => t.session?.name === year).map(t => t.name);
+
+    // Default to the active term once the admin's terms have loaded.
+    useEffect(() => {
+        if (year || allTerms.length === 0) return;
+        const active = allTerms.find(t => t.isActive) || allTerms[allTerms.length - 1];
+        if (active?.session?.name) {
+            setYear(active.session.name);
+            setTerm(active.name);
+        }
+    }, [allTerms.length]);
+
+    const handleYearChange = (newYear: string) => {
+        setYear(newYear);
+        const inYear = allTerms.filter(t => t.session?.name === newYear);
+        const preferred = inYear.find(t => t.isActive) || inYear[0];
+        setTerm(preferred ? preferred.name : '');
+    };
+
     const { data, error: swrError, isLoading } = useSWR(
-        `/api/v1/dashboard/my-results?term=${encodeURIComponent(term)}&academicYear=${encodeURIComponent(year)}${submittedPin ? `&pinCode=${submittedPin}` : ''}`,
+        year && term
+            ? `/api/v1/dashboard/my-results?term=${encodeURIComponent(term)}&academicYear=${encodeURIComponent(year)}${submittedPin ? `&pinCode=${submittedPin}` : ''}`
+            : null,
         fetcher
     );
 
@@ -148,7 +176,7 @@ export default function Result() {
         fetcher
     );
 
-    if (isLoading) {
+    if (isLoading || termsLoading) {
         return <div className="p-10 text-center text-gray-500">Loading your academic records...</div>;
     }
 
@@ -178,11 +206,11 @@ export default function Result() {
                 </div>
                 <div className="flex items-center gap-3">
                 <div className="flex items-center gap-3 flex-wrap">
-                    <select value={year} onChange={e => setYear(e.target.value)} className="border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white outline-none focus:border-[#1E4DA6]">
-                        {YEARS.map(y => <option key={y}>{y}</option>)}
+                    <select value={year} onChange={e => handleYearChange(e.target.value)} className="border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white outline-none focus:border-[#1E4DA6]">
+                        {yearOptions.map(y => <option key={y}>{y}</option>)}
                     </select>
                     <select value={term} onChange={e => setTerm(e.target.value)} className="border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white outline-none focus:border-[#1E4DA6]">
-                        {TERMS.map(t => <option key={t}>{t}</option>)}
+                        {termOptions.map(t => <option key={t}>{t}</option>)}
                     </select>
                     <Button onClick={handlePrint} variant="outline" className="flex items-center gap-2 text-sm"><Printer className="w-4 h-4" /> Print</Button>
                     <Button onClick={showCard ? () => setShowCard(false) : () => loadReportCard()} disabled={cardLoading} className="bg-[#1E4DA6] hover:bg-[#173F8C] text-white flex items-center gap-2 text-sm">

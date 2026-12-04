@@ -35,7 +35,7 @@ interface ReportCardData {
     schoolSettings: {
         schoolName: string; logoUrl?: string; address?: string; phone?: string; tagline?: string;
         resultShowBorder?: boolean; resultShowSignature?: boolean; resultShowNextTermFees?: boolean;
-        traitConfiguration?: any[];
+        traitConfiguration?: any[]; display?: Record<string, any>; signatures?: any[];
     } | null;
     gradingScale: { grades: GradeRule[]; passMark: number };
 }
@@ -482,6 +482,9 @@ export default function AdminResults({ defaultTab = 'CARDS', isTeacherDashboard 
         resultShowBorder: modal.schoolSettings.resultShowBorder ?? true,
         resultShowSignature: modal.schoolSettings.resultShowSignature ?? true,
         resultShowNextTermFees: modal.schoolSettings.resultShowNextTermFees ?? false,
+        traitConfiguration: modal.schoolSettings.traitConfiguration,
+        display: modal.schoolSettings.display,
+        signatures: modal.schoolSettings.signatures,
     } : { schoolName: 'School Name' };
 
     // Derived states for pagination
@@ -889,7 +892,7 @@ export default function AdminResults({ defaultTab = 'CARDS', isTeacherDashboard 
                                                             gradingScale={modal.gradingScale}
                                                             comments={modal.comments}
                                                             attendance={modal.attendance}
-                                                            school={modal.schoolSettings ? { schoolName: modal.schoolSettings.schoolName, logoUrl: modal.schoolSettings.logoUrl, address: modal.schoolSettings.address, phone: modal.schoolSettings.phone, tagline: modal.schoolSettings.tagline, resultShowBorder: modal.schoolSettings.resultShowBorder, resultShowSignature: modal.schoolSettings.resultShowSignature, resultShowNextTermFees: modal.schoolSettings.resultShowNextTermFees, traitConfiguration: modal.schoolSettings.traitConfiguration } : { schoolName: 'School Name' }}
+                                                            school={modal.schoolSettings ? { schoolName: modal.schoolSettings.schoolName, logoUrl: modal.schoolSettings.logoUrl, address: modal.schoolSettings.address, phone: modal.schoolSettings.phone, tagline: modal.schoolSettings.tagline, resultShowBorder: modal.schoolSettings.resultShowBorder, resultShowSignature: modal.schoolSettings.resultShowSignature, resultShowNextTermFees: modal.schoolSettings.resultShowNextTermFees, traitConfiguration: modal.schoolSettings.traitConfiguration, display: modal.schoolSettings.display, signatures: modal.schoolSettings.signatures } : { schoolName: 'School Name' }}
                                                             summary={modal.summary}
                                                             annualResults={modal.annualResults}
                                                             traits={modal.traits}
@@ -1014,6 +1017,8 @@ export default function AdminResults({ defaultTab = 'CARDS', isTeacherDashboard 
                                 resultShowSignature: dataItem.schoolSettings.resultShowSignature ?? true,
                                 resultShowNextTermFees: dataItem.schoolSettings.resultShowNextTermFees ?? false,
                                 traitConfiguration: dataItem.schoolSettings.traitConfiguration,
+                                display: dataItem.schoolSettings.display,
+                                signatures: dataItem.schoolSettings.signatures,
                             } : { schoolName: 'School Name' };
 
                             return (

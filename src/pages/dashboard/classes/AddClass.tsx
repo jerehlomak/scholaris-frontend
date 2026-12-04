@@ -163,7 +163,8 @@ export function AddClass() {
                 name: form.name.trim(),
                 sectionId: form.sectionId,
                 arms: armsArray.length > 0 ? armsArray : undefined,
-                sessionId: form.sessionId || undefined
+                sessionId: form.sessionId || undefined,
+                nextTermFee: form.nextTermFee.trim() || undefined
             }, { withCredentials: true });
 
             toast.success(`Class${armsArray.length > 1 ? 'es' : ''} created successfully! Ready for the next one.`);

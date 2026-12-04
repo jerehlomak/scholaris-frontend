@@ -1,4 +1,5 @@
 import React from 'react';
+import { resolveTermDates } from './termDates';
 
 export default function CommentNarrativeBlock({ data, config }: { data: any, config?: any }) {
     const commentSettings = config?.globalSettings?.schoolSettings?.resultConfig?.commentBasedSettings || data?.schoolSettings?.resultConfig?.commentBasedSettings || data?.commentBasedSettings || {};
@@ -10,17 +11,16 @@ export default function CommentNarrativeBlock({ data, config }: { data: any, con
     const finalNarratives = narrativeTopics.length > 0 ? narrativeTopics.map((topic: any) => ({
         topic: topic,
         comment: rawNarrativeComments[topic.name] || ''
-    })) : [
-        { topic: { name: 'Literacy' }, comment: 'Abdallah can identify all the sounds from A-Z and all the learnt sights words. He can also blend two sounds' },
-        { topic: { name: 'Social Norms' }, comment: 'Abdallah associate freely with his teacher and fellow classmates. He shares his things and belongings to his friends.' },
-        { topic: { name: 'Numeracy' }, comment: 'Alhamdulillah, Abdallah can identify all his numbers both in words and figure. Barakallahu feeh' }
-    ];
+    })) : Object.entries(rawNarrativeComments)
+        // No topics configured: show whatever real comments were entered, never sample text.
+        .filter(([, comment]) => typeof comment === 'string' && comment.trim())
+        .map(([name, comment]) => ({ topic: { name }, comment: comment as string }));
 
     const teacherRemark = data?.comments?.teacherComment || data?.comments?.teacher || data?.comments?.[0]?.teacherComment || data?.result?.classTeacherRemark || '';
     const headTeacherRemark = data?.comments?.principalComment || data?.comments?.headComment || data?.comments?.principal || data?.comments?.[0]?.headComment || data?.result?.headTeacherRemark || '';
     
-    const nextTermBegins = data?.summary?.nextTermBegins ? new Date(data?.summary?.nextTermBegins).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : data?.comments?.nextTermBegins || '22 Apr, 2024';
-    const studentName = data?.student?.name || data?.student?.firstName ? `${data.student.firstName} ${data.student.lastName || ''}`.trim() : 'Abdullah Bin Umar';
+    const nextTermBegins = resolveTermDates(data).nextTermBegins;
+    const studentName = data?.student?.name || `${data?.student?.firstName || ''} ${data?.student?.lastName || ''}`.trim();
 
     return (
         <div className="mb-2 mt-4 px-2">
@@ -69,7 +69,7 @@ export default function CommentNarrativeBlock({ data, config }: { data: any, con
                     </div>
 
                     <div className="text-center text-[10px] uppercase font-medium mt-12 mb-2">
-                        NEXT TERM BEGINS: {nextTermBegins} | {studentName}
+                        {nextTermBegins ? `NEXT TERM BEGINS: ${nextTermBegins} | ` : ''}{studentName}
                     </div>
                 </div>
             </div>

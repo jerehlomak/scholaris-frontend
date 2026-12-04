@@ -51,7 +51,7 @@ export default function DomainRatingsBlock({ data, config, design }: { data: any
     const scale = groups.find(g => g.scale.length > 0)?.scale || [];
 
     const Column = ({ title, items }: { title: string; items: DomainItem[] }) => (
-        <div className="flex-1">
+        <div className={isStacked ? 'flex-1' : 'flex-1 min-w-[170px]'}>
             <div className="text-[9px] font-bold uppercase tracking-widest pb-1 mb-1.5 border-b" style={{ color: primaryColor, borderBottomColor: accentColor }}>
                 {title}
             </div>
@@ -70,7 +70,7 @@ export default function DomainRatingsBlock({ data, config, design }: { data: any
 
     return (
         <div className="mb-4">
-            <div className={isStacked ? 'flex flex-col gap-3' : 'flex gap-6'}>
+            <div className={isStacked ? 'flex flex-col gap-3' : 'flex flex-wrap gap-x-6 gap-y-3'}>
                 {groups.map(g => <Column key={g.title} title={g.title} items={g.items} />)}
             </div>
             {!isStacked && scale.length > 0 && (

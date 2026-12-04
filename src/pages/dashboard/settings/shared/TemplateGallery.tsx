@@ -47,7 +47,7 @@ const PREVIEW_TRAITS = [
 const PREVIEW_DATA = {
     student: {
         name: 'Doe, John Emmanuel', admissionNo: 'ADM/2025/014', className: 'JSS 2 Gold',
-        classLevel: 'JSS', gender: 'Male', term: 'First Term', academicYear: '2025/2026',
+        classLevel: 'JSS', gender: 'Male', dateOfBirth: '2012-10-14', term: 'First Term', academicYear: '2025/2026',
         classTeacherName: 'Mrs. Adaeze Okafor'
     },
     results: [
